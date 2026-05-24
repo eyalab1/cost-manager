@@ -314,8 +314,8 @@ function registerRequestLoggingTests() {
         await new Promise((resolve) => setTimeout(resolve, 20));
 
         // Logs are stored in the required MongoDB logs collection.
-        const log = await mongoose.connection.collection('logs').findOne({ path: '/api/users' });
-        expect(log).toMatchObject({ method: 'GET', path: '/api/users', status: 200 });
+        const log = await mongoose.connection.collection('logs').findOne({ url: '/api/users' });
+        expect(log).toMatchObject({ method: 'GET', url: '/api/users', status: 200 });
     }
 
     test('stores each HTTP request in MongoDB logs', storesHttpRequestLog);

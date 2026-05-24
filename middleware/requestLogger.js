@@ -11,11 +11,14 @@ const logger = require('../logger');
 function buildRequestLog(req, statusCode, durationMs) {
     // Store endpoint access with enough metadata for audit checks.
     return {
+        level: 'info',
+        time: new Date(),
+        msg: `${req.method} ${req.originalUrl}`,
+        service: process.env.SERVICE_NAME || 'user-service',
         method: req.method,
-        path: req.originalUrl,
+        url: req.originalUrl,
         status: statusCode,
         duration_ms: durationMs,
-        created_at: new Date(),
     };
 }
 
