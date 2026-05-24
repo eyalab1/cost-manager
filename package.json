@@ -10,10 +10,7 @@
     "dev:about": "nodemon about-service/server.js",
     "test": "jest --runInBand",
     "test:users": "jest user-service --runInBand",
-    "test:about": "jest about-service --runInBand",
-    "start:logs": "node logs-service/server.js",
-    "dev:logs": "nodemon logs-service/server.js",
-    "test:logs": "jest logs-service --runInBand"
+    "test:about": "jest about-service --runInBand"
   },
   "keywords": [],
   "author": "",
@@ -21,8 +18,7 @@
   "dependencies": {
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "mongoose": "^8.9.5",
-    "pino": "^9.5.0"
+    "mongoose": "^8.9.5"
   },
   "devDependencies": {
     "jest": "^29.7.0",
