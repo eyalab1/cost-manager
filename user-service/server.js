@@ -5,7 +5,7 @@ const logger = require('../logger');
 const app = require('./app');
 
 // Read configuration from the environment with local defaults.
-const port = process.env.USER_SERVICE_PORT || 3002;
+const port = Number(process.env.PORT || process.env.USER_SERVICE_PORT || 3002);
 const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cost-manager';
 
 /**

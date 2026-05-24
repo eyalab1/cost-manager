@@ -121,8 +121,8 @@ async function addUserHandler(req, res) {
 async function getUserTotal(userId) {
   // Aggregate directly from the required costs collection.
   const totals = await mongoose.connection.collection('costs').aggregate([
-    { $match: { $or: [{ user_id: userId }, { id: userId }] } },
-    { $group: { _id: null, total: { $sum: '$cost' } } },
+    { $match: { userid: userId } },
+    { $group: { _id: null, total: { $sum: '$sum' } } },
   ]).toArray();
 
   // Missing cost rows mean the user currently has a zero total.

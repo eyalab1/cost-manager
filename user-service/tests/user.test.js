@@ -243,9 +243,9 @@ function registerGetUserByIdTests() {
         // Seed one user and two costs for the numeric id lookup.
         await User.create(validUser({ id: 123123, first_name: 'Jane' }));
         await mongoose.connection.collection('costs').insertMany([
-            { user_id: 123123, cost: 100 },
-            { user_id: 123123, cost: 145 },
-            { user_id: 777777, cost: 999 },
+            { userid: 123123, sum: 100 },
+            { userid: 123123, sum: 145 },
+            { userid: 777777, sum: 999 },
         ]);
 
         const response = await request(app).get('/api/users/123123').expect(200);
