@@ -5,7 +5,8 @@ const app = require('./app');
 const { logger } = require('./middleware/logger');
 
 // Read configuration from the environment with local development defaults.
-const port = Number(process.env.LOGS_SERVICE_PORT || 3004);
+// Hosting platforms inject PORT, so honor it before the local fallback.
+const port = Number(process.env.PORT || process.env.LOGS_SERVICE_PORT || 3004);
 const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cost-manager';
 
 /**
