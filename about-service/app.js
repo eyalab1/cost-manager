@@ -9,9 +9,9 @@ app.use(requestLogger);
 
 // Fallback names keep the endpoint useful without environment configuration.
 const defaultTeamMembers = [
-  { first_name: 'Ofek', last_name: '' },
-  { first_name: 'Eyal', last_name: '' },
-  { first_name: 'Guy', last_name: '' },
+  { first_name: 'Eyal', last_name: 'Abisdris' },
+  { first_name: 'Ofek', last_name: 'Igud' },
+  { first_name: 'Guy', last_name: 'Yogev' },
 ];
 
 /**

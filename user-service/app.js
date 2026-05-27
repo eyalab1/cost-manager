@@ -108,6 +108,15 @@ async function addUserHandler(req, res) {
 
     return res.status(201).json(toPublicUser(user));
   } catch (error) {
+    // Duplicate id rejects the request with a clear, human-readable message
+    // instead of the raw MongoDB E11000 error string.
+    if (error.code === 11000) {
+      return res.status(409).json({
+        id: 409,
+        message: `user ${Number(req.body.id)} already exists`,
+      });
+    }
+
     // Mongoose validation errors are returned as client errors.
     return res.status(400).json({ id: 400, message: error.message });
   }

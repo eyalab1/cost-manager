@@ -183,6 +183,24 @@ function registerAddUserTests() {
         expect(response.body).toEqual({ id: 400, message: 'birthday must be a valid date' });
     }
 
+    /**
+     * Verifies that adding a user whose id already exists is rejected
+     * with a clear conflict error and not the raw MongoDB E11000 message.
+     * @returns {Promise<void>} Resolves after the assertion completes.
+     */
+    async function rejectsDuplicateUserId() {
+        // Insert the canonical user first so the second insert is a duplicate.
+        await request(app).post('/api/add').send(validUser()).expect(201);
+
+        // The second insert reuses the same numeric id by default.
+        const response = await request(app).post('/api/add').send(validUser()).expect(409);
+
+        expect(response.body).toEqual({
+            id: 409,
+            message: 'user 123123 already exists',
+        });
+    }
+
     test('creates a valid user', createsValidUser);
     test('rejects missing id', rejectsMissingId);
     test('rejects missing first_name', rejectsMissingFirstName);
@@ -190,6 +208,7 @@ function registerAddUserTests() {
     test('rejects missing birthday', rejectsMissingBirthday);
     test('rejects a non-numeric id', rejectsInvalidId);
     test('rejects an invalid birthday', rejectsInvalidBirthday);
+    test('rejects creating a user with an existing id', rejectsDuplicateUserId);
 }
 
 /**

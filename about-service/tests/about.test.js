@@ -53,9 +53,9 @@ function registerAboutTests() {
 
         const response = await request(app).get('/api/about').expect(200);
         expect(response.body).toEqual([
-            { first_name: 'Ofek', last_name: '' },
-            { first_name: 'Eyal', last_name: '' },
-            { first_name: 'Guy', last_name: '' },
+            { first_name: 'Eyal', last_name: 'Abisdris' },
+            { first_name: 'Ofek', last_name: 'Igud' },
+            { first_name: 'Guy', last_name: 'Yogev' },
         ]);
     }
 
