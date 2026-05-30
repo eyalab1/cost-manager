@@ -34,6 +34,7 @@ const userSchema = new mongoose.Schema(
     },
   },
   {
+    // Mirror the canonical user schema's audit timestamps.
     timestamps: true,
   }
 );

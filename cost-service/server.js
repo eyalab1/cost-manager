@@ -2,7 +2,7 @@ require('dotenv').config();
 
 const mongoose = require('mongoose');
 const app = require('./app');
-const { logger } = require('./middleware/logger');
+const logger = require('../logger');
 
 // Read configuration from the environment with sensible local defaults.
 // Hosting platforms inject their own PORT env var, so honor it first.
@@ -15,7 +15,7 @@ const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cost-mana
  */
 function logCostServiceStarted() {
   // Log the bound port for local development and operations.
-  logger.info(`cost service listening on port ${port}`);
+  logger.info({ port }, 'cost service listening');
 }
 
 /**

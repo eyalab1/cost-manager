@@ -18,6 +18,7 @@ function validLog(overrides = {}) {
     msg: 'GET /api/test',
     service: 'logs-service',
     method: 'GET',
+    // url, status and duration plus any per-test overrides.
     url: '/api/test',
     status: 200,
     duration_ms: 5,

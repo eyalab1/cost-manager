@@ -3,8 +3,8 @@ const express = require('express');
 const Cost = require('./models/Cost');
 const Report = require('./models/Report');
 const User = require('./models/User');
-const { loggerMiddleware } = require('./middleware/logger');
-const errorHandler = require('./middleware/errorHandler');
+const { requestLogger } = require('../middleware/requestLogger');
+const errorHandler = require('../middleware/errorHandler');
 
 // Create one Express app that can be imported by tests without opening a port.
 const app = express();
@@ -13,7 +13,7 @@ const app = express();
 app.use(express.json());
 
 // Log every HTTP request to the shared logs collection.
-app.use(loggerMiddleware);
+app.use(requestLogger);
 
 // Allowed categories sourced from the Cost model for consistency.
 const ALLOWED_CATEGORIES = Cost.ALLOWED_CATEGORIES;
@@ -134,7 +134,7 @@ async function persistCost(body) {
   const providedDate = parseDate(body.date);
 
   // Build the document with explicit type conversions at the boundary.
-  const payload = {
+  const costDocument = {
     description: String(body.description).trim(),
     category: String(body.category),
     userid: Number(body.userid),
@@ -143,10 +143,10 @@ async function persistCost(body) {
 
   // Only include date when the client provided a valid one.
   if (providedDate !== null) {
-    payload.date = providedDate;
+    costDocument.date = providedDate;
   }
 
-  return Cost.create(payload);
+  return Cost.create(costDocument);
 }
 
 /**
@@ -174,8 +174,10 @@ async function addCostHandler(req, res, next) {
 
     // Verify the user exists before persisting any cost for them.
     const userid = Number(req.body.userid);
-    const exists = await userExists(userid);
-    if (!exists) {
+    const isExistingUser = await userExists(userid);
+
+    // Reject costs for users that were never created.
+    if (!isExistingUser) {
       return res
         .status(404)
         .json({ id: 404, message: `user ${userid} does not exist` });
@@ -186,6 +188,7 @@ async function addCostHandler(req, res, next) {
     return res.status(201).json({
       description: cost.description,
       category: cost.category,
+      // Echo only the public cost fields, never the Mongo _id.
       userid: cost.userid,
       sum: cost.sum,
       date: cost.date,
@@ -224,6 +227,8 @@ function validateReportQuery(query) {
   if (!Number.isInteger(userid)) {
     return 'id must be an integer';
   }
+
+  // Year and month additionally must fall within valid calendar ranges.
   if (!Number.isInteger(year) || year < 1970 || year > 9999) {
     return 'year must be a 4-digit integer';
   }
@@ -250,6 +255,8 @@ function isPastMonth(year, month) {
   if (year < currentYear) {
     return true;
   }
+
+  // Within the same year, only earlier months count as past.
   if (year === currentYear && month < currentMonth) {
     return true;
   }
@@ -318,24 +325,10 @@ async function loadCostsForMonth(userid, year, month) {
     userid,
     date: { $gte: start, $lt: end },
   })
+    // Stable ordering keeps grouped output deterministic across runs.
     .sort({ date: 1 })
     .lean();
 }
-
-/*
- * Computed Design Pattern implementation for the monthly report.
- *
- * The grouped monthly report for a past month never changes, because the
- * server rejects cost items whose date falls in a past month. The report
- * is therefore computed once from the costs collection and cached as a
- * document in the reports collection keyed by (userid, year, month). Any
- * subsequent request for the same past month reads the pre-computed
- * document directly, avoiding repeated aggregation work.
- *
- * For the current month or any future month the report must always be
- * computed fresh, because new cost items can still arrive and would
- * otherwise invalidate a cached copy.
- */
 
 /**
  * Builds the monthly report payload, using the report cache when allowed.
@@ -345,14 +338,29 @@ async function loadCostsForMonth(userid, year, month) {
  * @returns {Promise<Object>} The full report payload sent to the client.
  */
 async function buildMonthlyReport(userid, year, month) {
-  const past = isPastMonth(year, month);
+  /*
+   * Computed Design Pattern implementation for the monthly report.
+   *
+   * The grouped monthly report for a past month never changes, because the
+   * server rejects cost items whose date falls in a past month. The report
+   * is therefore computed once from the costs collection and cached as a
+   * document in the reports collection keyed by (userid, year, month). Any
+   * subsequent request for the same past month reads the pre-computed
+   * document directly, avoiding repeated aggregation work.
+   *
+   * For the current month or any future month the report must always be
+   * computed fresh, because new cost items can still arrive and would
+   * otherwise invalidate a cached copy.
+   */
+  const isPast = isPastMonth(year, month);
 
   // Fast path: past months can be served from the report cache directly.
-  if (past) {
+  if (isPast) {
     const cached = await Report.findOne({ userid, year, month }).lean();
     if (cached) {
       return {
         userid,
+        // Echo the requested period alongside the cached grouped costs.
         year,
         month,
         costs: cached.costs,
@@ -362,12 +370,12 @@ async function buildMonthlyReport(userid, year, month) {
 
   // Slow path: aggregate the raw cost documents into the required shape.
   const rawCosts = await loadCostsForMonth(userid, year, month);
-  const grouped = groupCostsByCategory(rawCosts);
+  const groupedCosts = groupCostsByCategory(rawCosts);
 
   // Persist the computed report so future requests hit the fast path.
-  if (past) {
+  if (isPast) {
     try {
-      await Report.create({ userid, year, month, costs: grouped });
+      await Report.create({ userid, year, month, costs: groupedCosts });
     } catch (error) {
       // A duplicate key error means a concurrent request already cached it.
       if (error.code !== 11000) {
@@ -376,7 +384,7 @@ async function buildMonthlyReport(userid, year, month) {
     }
   }
 
-  return { userid, year, month, costs: grouped };
+  return { userid, year, month, costs: groupedCosts };
 }
 
 /**

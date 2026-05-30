@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { requestLogger } = require('../middleware/requestLogger');
+const errorHandler = require('../middleware/errorHandler');
 const User = require('./models/User');
 
 // Create one Express app that can be imported by tests without opening a port.
@@ -83,6 +84,7 @@ function toPublicUser(user) {
   return {
     id: user.id,
     first_name: user.first_name,
+    // Names and birthday round out the public profile.
     last_name: user.last_name,
     birthday: user.birthday,
   };
@@ -129,36 +131,43 @@ async function addUserHandler(req, res) {
  */
 async function getUserTotal(userId) {
   // Aggregate directly from the required costs collection.
-  const totals = await mongoose.connection.collection('costs').aggregate([
+  const aggregationResults = await mongoose.connection.collection('costs').aggregate([
     { $match: { userid: userId } },
     { $group: { _id: null, total: { $sum: '$sum' } } },
   ]).toArray();
 
   // Missing cost rows mean the user currently has a zero total.
-  return totals.length > 0 ? totals[0].total : 0;
+  return aggregationResults.length > 0 ? aggregationResults[0].total : 0;
 }
 
 /**
  * Handles requests for the complete user list.
  * @param {Object} req - The Express request object.
  * @param {Object} res - The Express response object.
+ * @param {Function} next - The next middleware (for error forwarding).
  * @returns {Promise<Object>} The Express JSON response.
  */
-async function getUsersHandler(req, res) {
-  // Sort by public id for stable API responses without timestamp fields.
-  const users = await User.find().sort({ id: 1 });
+async function getUsersHandler(req, res, next) {
+  try {
+    // Sort by public id for stable API responses without timestamp fields.
+    const users = await User.find().sort({ id: 1 });
 
-  // Return only the fields defined by the project user contract.
-  return res.json(users.map(toPublicUser));
+    // Return only the fields defined by the project user contract.
+    return res.json(users.map(toPublicUser));
+  } catch (error) {
+    // Forward unexpected database errors to the central error handler.
+    return next(error);
+  }
 }
 
 /**
  * Handles requests for one user and their current cost total.
  * @param {Object} req - The Express request object.
  * @param {Object} res - The Express response object.
+ * @param {Function} next - The next middleware (for error forwarding).
  * @returns {Promise<Object>} The Express JSON response.
  */
-async function getUserByIdHandler(req, res) {
+async function getUserByIdHandler(req, res, next) {
   // Parse the API id as a number, not as MongoDB _id.
   const userId = Number(req.params.id);
 
@@ -167,29 +176,38 @@ async function getUserByIdHandler(req, res) {
     return res.status(400).json({ id: 400, message: 'invalid user id' });
   }
 
-  // Fetch the requested user document by its public numeric id.
-  const user = await User.findOne({ id: userId });
+  try {
+    // Fetch the requested user document by its public numeric id.
+    const user = await User.findOne({ id: userId });
 
-  if (!user) {
-    return res.status(404).json({ id: 404, message: 'user not found' });
+    if (!user) {
+      return res.status(404).json({ id: 404, message: 'user not found' });
+    }
+
+    // Compute the total from costs every time so the response stays current.
+    const total = await getUserTotal(userId);
+
+    // Return only the fields required by the project API contract.
+    return res.json({
+      first_name: user.first_name,
+      last_name: user.last_name,
+      // id echoes the lookup; total reflects the user's current costs.
+      id: user.id,
+      total,
+    });
+  } catch (error) {
+    // Forward unexpected database errors to the central error handler.
+    return next(error);
   }
-
-  // Compute the total from costs every time so the response stays current.
-  const total = await getUserTotal(userId);
-
-  // Return only the fields required by the project API contract.
-  return res.json({
-    first_name: user.first_name,
-    last_name: user.last_name,
-    id: user.id,
-    total,
-  });
 }
 
 // Register the public user service routes.
 app.post('/api/add', addUserHandler);
 app.get('/api/users', getUsersHandler);
 app.get('/api/users/:id', getUserByIdHandler);
+
+// Central error handler must be registered after all routes.
+app.use(errorHandler);
 
 // Export the app for both the server entrypoint and tests.
 module.exports = app;

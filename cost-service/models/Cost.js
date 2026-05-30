@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 // Allowed cost categories as defined by the project specification.
 // A cost item must belong to exactly one of these categories.
-const ALLOWED_CATEGORIES = ['food', 'health', 'housing', 'sports', 'education'];
+const ALLOWED_CATEGORIES = Object.freeze(['food', 'health', 'housing', 'sports', 'education']);
 
 /*
  * Cost schema for the costs collection.
@@ -43,12 +43,19 @@ const costSchema = new mongoose.Schema(
     },
   },
   {
+    // Record createdAt/updatedAt timestamps for each cost document.
     timestamps: true,
   }
 );
 
-// Expose the model and the list of allowed categories together.
+// Compile the model once, reusing it across imports during tests.
 const CostModel = mongoose.models.Cost || mongoose.model('Cost', costSchema);
-CostModel.ALLOWED_CATEGORIES = ALLOWED_CATEGORIES;
+
+// Expose the frozen category list as a fixed, read-only property.
+Object.defineProperty(CostModel, 'ALLOWED_CATEGORIES', {
+  value: ALLOWED_CATEGORIES,
+  writable: false,
+  configurable: false,
+});
 
 module.exports = CostModel;

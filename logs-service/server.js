@@ -2,7 +2,7 @@ require('dotenv').config();
 
 const mongoose = require('mongoose');
 const app = require('./app');
-const { logger } = require('./middleware/logger');
+const logger = require('../logger');
 
 // Read configuration from the environment with local development defaults.
 // Hosting platforms inject PORT, so honor it before the local fallback.
@@ -31,7 +31,7 @@ async function start() {
     app.listen(port, logLogsServiceStarted);
   } catch (error) {
     // Exit with a failure code when startup cannot complete.
-    logger.error({ error: error.message }, 'failed to start logs service');
+    logger.error({ err: error.message }, 'failed to start logs service');
     process.exit(1);
   }
 }

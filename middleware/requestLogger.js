@@ -6,20 +6,23 @@ const logger = require('../logger');
  * @param {Object} req - The Express request object.
  * @param {number} statusCode - The HTTP response status code.
  * @param {number} durationMs - The request duration in milliseconds.
+ * @param {string} serviceName - The service that handled the request.
+ * @param {Date} time - The moment the request finished.
  * @returns {Object} The log document stored in MongoDB.
  */
-function buildRequestLog(req, statusCode, durationMs) {
-    // Store endpoint access with enough metadata for audit checks.
-    return {
-        level: 'info',
-        time: new Date(),
-        msg: `${req.method} ${req.originalUrl}`,
-        service: process.env.SERVICE_NAME || 'user-service',
-        method: req.method,
-        url: req.originalUrl,
-        status: statusCode,
-        duration_ms: durationMs,
-    };
+function buildRequestLog(req, statusCode, durationMs, serviceName, time) {
+  // Store endpoint access with enough metadata for audit checks.
+  return {
+    level: 'info',
+    time,
+    msg: `${req.method} ${req.originalUrl}`,
+    service: serviceName,
+    // HTTP method, path, status and duration describe the request itself.
+    method: req.method,
+    url: req.originalUrl,
+    status: statusCode,
+    duration_ms: durationMs,
+  };
 }
 
 /**
@@ -28,44 +31,43 @@ function buildRequestLog(req, statusCode, durationMs) {
  * @returns {Promise<void>} Resolves after the best-effort write completes.
  */
 async function saveRequestLog(requestLog) {
-    // Tests may import apps before a database connection exists.
-    if (mongoose.connection.readyState !== 1) {
-        return;
-    }
+  // Tests may import apps before a database connection exists.
+  if (mongoose.connection.readyState !== 1) {
+    return;
+  }
 
-    // Write directly to the required logs collection.
-    await mongoose.connection.collection('logs').insertOne(requestLog);
+  // Write directly to the required logs collection.
+  await mongoose.connection.collection('logs').insertOne(requestLog);
 }
 
 /**
- * Logs every HTTP request to Pino and MongoDB.
+ * Express middleware that logs every HTTP request to Pino and MongoDB.
  * @param {Object} req - The Express request object.
  * @param {Object} res - The Express response object.
  * @param {Function} next - The Express next callback.
  * @returns {void}
  */
 function requestLogger(req, res, next) {
-    // Measure endpoint duration from middleware entry to response finish.
-    const startedAt = Date.now();
+  // Measure endpoint duration from middleware entry to response finish.
+  const startedAt = Date.now();
 
-    // Persist and emit the log only after the final status code is known.
-    res.on('finish', () => {
-        const requestLog = buildRequestLog(req, res.statusCode, Date.now() - startedAt);
-        logger.info(requestLog, 'http request');
+  // Persist and emit the log only after the final status code is known.
+  res.on('finish', () => {
+    // Read time and service at the boundary so buildRequestLog stays pure.
+    const serviceName = process.env.SERVICE_NAME || 'service';
+    const durationMs = Date.now() - startedAt;
+    const requestLog = buildRequestLog(req, res.statusCode, durationMs, serviceName, new Date());
+    logger.info(requestLog, 'http request');
 
-        // Logging must not break endpoint responses.
-        saveRequestLog(requestLog).catch((error) => {
-            logger.error({ error: error.message }, 'failed to save request log');
-        });
+    // Logging must never break the endpoint response.
+    saveRequestLog(requestLog).catch((error) => {
+      logger.error({ err: error.message }, 'failed to save request log');
     });
+  });
 
-    // Continue normal request handling after registering the listener.
-    next();
+  // Continue normal request handling after registering the listener.
+  next();
 }
 
-// Export middleware and helpers for services and tests.
-module.exports = {
-    buildRequestLog,
-    requestLogger,
-    saveRequestLog,
-};
+// Export the single request-logging middleware used by every service.
+module.exports = { requestLogger };

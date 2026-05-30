@@ -1,7 +1,7 @@
 const express = require('express');
 const Log = require('./models/Log');
-const { loggerMiddleware } = require('./middleware/logger');
-const errorHandler = require('./middleware/errorHandler');
+const { requestLogger } = require('../middleware/requestLogger');
+const errorHandler = require('../middleware/errorHandler');
 
 // Create one Express app that tests can import without opening a port.
 const app = express();
@@ -10,7 +10,7 @@ const app = express();
 app.use(express.json());
 
 // Log every request to Pino and the shared MongoDB logs collection.
-app.use(loggerMiddleware);
+app.use(requestLogger);
 
 /**
  * Handles requests for the full list of stored logs.

@@ -29,7 +29,7 @@ async function start() {
     app.listen(port, logUserServiceStarted);
   } catch (error) {
     // Exit with a failure code when startup cannot complete.
-    logger.error({ error: error.message }, 'failed to start user service');
+    logger.error({ err: error.message }, 'failed to start user service');
     process.exit(1);
   }
 }

@@ -1,5 +1,6 @@
 const express = require('express');
 const { requestLogger } = require('../middleware/requestLogger');
+const errorHandler = require('../middleware/errorHandler');
 
 // Create one Express app that tests can import directly.
 const app = express();
@@ -31,17 +32,18 @@ function parseTeamMember(member) {
 }
 
 /**
- * Gets configured team member names from the environment.
+ * Gets configured team member names from a raw environment value.
+ * @param {string} [rawTeamMembers] - The raw comma-separated TEAM_MEMBERS value.
  * @returns {Object[]} The configured or fallback team member names.
  */
-function getTeamMembers() {
+function getTeamMembers(rawTeamMembers) {
   // Missing configuration uses the hardcoded project fallback.
-  if (!process.env.TEAM_MEMBERS) {
+  if (!rawTeamMembers) {
     return defaultTeamMembers;
   }
 
   // Split comma-separated values and remove accidental whitespace.
-  const members = process.env.TEAM_MEMBERS.split(',')
+  const members = rawTeamMembers.split(',')
     .map(parseTeamMember)
     .filter((member) => member.first_name !== '');
 
@@ -56,12 +58,15 @@ function getTeamMembers() {
  * @returns {Object} The Express JSON response.
  */
 function aboutHandler(req, res) {
-  // Return the team list using the API response contract.
-  return res.json(getTeamMembers());
+  // Read the environment at the boundary so getTeamMembers stays pure.
+  return res.json(getTeamMembers(process.env.TEAM_MEMBERS));
 }
 
 // Register the about service endpoint.
 app.get('/api/about', aboutHandler);
+
+// Central error handler must be registered after all routes.
+app.use(errorHandler);
 
 // Export the app for both the server entrypoint and tests.
 module.exports = app;

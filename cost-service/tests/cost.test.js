@@ -21,6 +21,7 @@ function validCost(overrides = {}) {
     userid: TEST_USER_ID,
     description: 'milk',
     category: 'food',
+    // Spread overrides last so individual tests can tweak any field.
     sum: 8,
     ...overrides,
   };
@@ -62,6 +63,7 @@ function registerCostServiceTests() {
     await User.create({
       id: TEST_USER_ID,
       first_name: 'mosh',
+      // Canonical submission user from the project specification.
       last_name: 'israeli',
       birthday: new Date('1990-01-01'),
     });
@@ -190,6 +192,8 @@ function registerAddCostTests() {
   }
 
   test('creates a valid cost item', createsValidCost);
+
+  // Validation and business-rule rejection cases.
   test('rejects a request missing a required field', rejectsMissingRequiredField);
   test('rejects a request with an unknown category', rejectsUnknownCategory);
   test('rejects a negative sum value', rejectsNegativeSum);
@@ -245,6 +249,8 @@ function registerReportTests() {
     expect(categoryNames.sort()).toEqual(
       ['education', 'food', 'health', 'housing', 'sports'].sort()
     );
+
+    // Every category bucket must start out as an empty array.
     response.body.costs.forEach((bucket) => {
       const [name] = Object.keys(bucket);
       expect(bucket[name]).toEqual([]);
@@ -292,6 +298,7 @@ function registerReportTests() {
     await Cost.create({
       userid: TEST_USER_ID,
       description: 'old shoes',
+      // A March 2000 date guarantees the report is for a closed month.
       category: 'sports',
       sum: 99,
       date: new Date('2000-03-10'),
@@ -319,6 +326,7 @@ function registerReportTests() {
     await Cost.create({
       userid: TEST_USER_ID,
       description: 'should not appear',
+      // Added after caching; it must be excluded from the cached report.
       category: 'sports',
       sum: 50,
       date: new Date('2000-03-12'),
